@@ -219,3 +219,5 @@ input::-webkit-date-and-time-value{text-align:center;margin:0}
 
 .code{font:600 20px/1.5 ui-monospace,Menlo,monospace;text-align:center;letter-spacing:.02em;padding:14px 8px;border-radius:16px;background:var(--ctl);user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}
 [hidden]{display:none!important}
+
+.diff{padding-top:12px;border-top:1px solid var(--line)}

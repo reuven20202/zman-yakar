@@ -10,12 +10,14 @@ import { ShiftsTab, ShiftSheet, CopySheet, QuickSheet, DaySheet, ShareSheet } fr
 import { PayTab, GoalSheet, TaxSheet } from './payview.js';
 import { useCloud } from './cloud.js';
 import { OvertimeSheet } from './overtime.js';
+import { ReportSheet } from './report.js';
+import { WhatIfSheet } from './whatif.js';
 import { RemindSheet, useReminders } from './remind.js';
 import { SlipSheet } from './slipview.js';
 import { WorkTab, OtSheet, BreakSheet, TravelSheet, AbsenceSheet, RoutineSheet, JobSheet, BackupSheet, WelcomeSheet } from './work.js';
 
 const TABS = [['now', 'עכשיו', NowTab], ['shifts', 'משמרות', ShiftsTab], ['pay', 'שכר', PayTab], ['work', 'עבודה', WorkTab]];
-const SHEETS = { shift: ShiftSheet, copy: CopySheet, quick: QuickSheet, day: DaySheet, share: ShareSheet, live: LiveSheet, done: DoneSheet, goal: GoalSheet, slip: SlipSheet, tax: TaxSheet, ot: OtSheet, break: BreakSheet, travel: TravelSheet, absence: AbsenceSheet, routine: RoutineSheet, remind: RemindSheet, overtime: OvertimeSheet, job: JobSheet, backup: BackupSheet, welcome: WelcomeSheet };
+const SHEETS = { shift: ShiftSheet, copy: CopySheet, quick: QuickSheet, day: DaySheet, share: ShareSheet, live: LiveSheet, done: DoneSheet, goal: GoalSheet, slip: SlipSheet, tax: TaxSheet, ot: OtSheet, break: BreakSheet, travel: TravelSheet, absence: AbsenceSheet, routine: RoutineSheet, remind: RemindSheet, overtime: OvertimeSheet, report: ReportSheet, whatif: WhatIfSheet, job: JobSheet, backup: BackupSheet, welcome: WelcomeSheet };
 const store = createStore(), PLACE = [newJob({ id: 'none', name: 'זמן יקר' })];
 const hot = self.claude?.hot, tabOf = h => TABS.find(t => '#' + t[0] === h)?.[0];
 

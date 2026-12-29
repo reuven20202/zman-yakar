@@ -31,6 +31,7 @@ export function PayTab() {
       <div class="group">${scope.jobs.map(j => html`<${SlipRow} job=${j} />`)}
         <${Row} icon="soldier" label="נקודות זיכוי ופנסיה" sub=${state.setup.tax ? 'לדיוק הנטו' : 'כמה פרטים קצרים, והנטו מדויק יותר'} onClick=${() => open('tax')} /></div>
       ${f && html`<${Goal} t=${t} f=${f} n=${net(f.gross, f.pensionable, state.tax, mk)} isCur=${isCur} />`}
+      ${state.jobs.some(j => j.routine?.on) && html`<div class="group"><${Row} icon="calc" label="מה אם?" sub="עוד יום בשבוע, העלאה או ימים בלי עבודה: כמה זה משנה" onClick=${() => open('whatif')} /></div>`}
       <${Year} />
       <${Price} />
     </div></section>`;

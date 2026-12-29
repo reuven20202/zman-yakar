@@ -183,9 +183,9 @@ export function reportCsv(state, results, mk, only) {
   return '\ufeff' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n');
 }
 export function ShareSheet({ onClose }) {
-  const { state, results, mk, only, toast, saveFile, copyText } = useApp(), text = reportText(state, results, mk, only);
+  const { state, results, mk, only, toast, saveFile, copyText, open } = useApp(), text = reportText(state, results, mk, only);
   return html`<${Sheet} title=${'שיתוף ' + monthName(mk)} onClose=${onClose}>
     <pre class="note" style="white-space:pre-wrap;font:inherit;font-size:15px;margin:0;max-height:38dvh;overflow:auto">${text}</pre>
-    <div class="stack"><button class="btn main full" onClick=${async () => { if (await copyText(text)) { onClose(); toast('הועתק. אפשר להדביק בוואטסאפ.'); } }}><${Icon} n="copy" s=${20} />העתקת הסיכום</button>
+    <div class="stack"><button class="btn main full" onClick=${() => { onClose(); open('report'); }}><${Icon} n="list" s=${20} />דוח נוכחות ב-PDF</button><button class="btn full" onClick=${async () => { if (await copyText(text)) { onClose(); toast('הועתק. אפשר להדביק בוואטסאפ.'); } }}><${Icon} n="copy" s=${20} />העתקת הסיכום</button>
     <button class="btn full" onClick=${async () => { if (await saveFile(`שעות-${mk}.csv`, reportCsv(state, results, mk, only), 'text/csv')) onClose(); }}><${Icon} n="save" s=${20} />קובץ לאקסל</button></div><//>`;
 }

@@ -23,9 +23,9 @@ export function OvertimeRow({ job }) {
   return html`<div class="group"><${Row} icon="clock" label="שעות נוספות שהצטברו" sub=${html`<${Hours} ms=${o.ms} /> שעות, שווי משוער <${Money} v=${o.value} whole />. לא נכלל בשכר למעלה`} onClick=${() => open('overtime', { id: job.id })} /></div>`;
 }
 export function OvertimeSheet({ id, onClose }) {
-  const { state, mk, now, update, copyText, toast } = useApp(), job = state.jobs.find(j => j.id === id) || state.jobs[0], [first] = useState(() => overtimeOf(state, mk, job, now)), o = overtimeOf(state, mk, job, now) || first, lim = hm(o.limit.day * HOUR);
+  const { state, mk, now, update, copyText, toast, open } = useApp(), job = state.jobs.find(j => j.id === id) || state.jobs[0], [first] = useState(() => overtimeOf(state, mk, job, now)), o = overtimeOf(state, mk, job, now) || first, lim = hm(o.limit.day * HOUR);
   const text = () => [`שלום, רציתי להבין איך מחושבות השעות הנוספות שלי. לפי הרישום שלי ב${monthName(mk)} עבדתי ${hm(o.ms)} שעות נוספות, מעבר ל-${lim} שעות ביום:`, '', ...o.list.map(d => `${short(d.key)}: ${hm(d.a + d.b)}`), '', 'האם הן כלולות במשכורת, או שמגיע עליהן תשלום נפרד? תודה!'].join('\n');
-  return html`<${Sheet} title=${'שעות נוספות, ' + monthName(mk)} onClose=${onClose} footer=${html`<button class="btn main full" onClick=${async () => { if (await copyText(text())) toast('ההודעה הועתקה.'); }}><${Icon} n="copy" s=${20} />העתקת שאלה למעסיק</button>`}>
+  return html`<${Sheet} title=${'שעות נוספות, ' + monthName(mk)} onClose=${onClose} footer=${html`<button class="btn" onClick=${() => open('report')}><${Icon} n="list" s=${20} />דוח</button><button class="btn main" style="flex:1" onClick=${async () => { if (await copyText(text())) toast('ההודעה הועתקה.'); }}><${Icon} n="copy" s=${20} />העתקת שאלה למעסיק</button>`}>
     <div><p class="big2"><${Hours} ms=${o.ms} /> שעות</p><p class="hint">שווי משוער <${Money} v=${o.value} /> ברוטו. זה לא נכלל בשכר שהאפליקציה מציגה.</p></div>
     <div class="group slip"><table><caption class="vh">שעות נוספות לפי יום</caption><tbody>
       ${o.list.map(d => html`<tr><th scope="row">${short(d.key)}<small>${d.a ? html`<bdi dir="ltr">${hm(d.a)}</bdi> ב-125%` : ''}${d.b ? html`, <bdi dir="ltr">${hm(d.b)}</bdi> ב-150%` : ''}</small></th><td><${Money} v=${d.value} /></td></tr>`)}</tbody></table></div>
