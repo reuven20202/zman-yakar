@@ -21,6 +21,6 @@
 <div id="root"><div style="display:grid;place-content:center;justify-items:center;gap:14px;min-height:100dvh;color:#fff;font-size:22px;font-weight:600"><img src="icon.png" alt="" width="96" height="96" style="border-radius:22px">זמן יקר</div></div>
 <noscript>האפליקציה צריכה JavaScript כדי לעבוד.</noscript>
 <script type="module" src="js/main.js"></script>
-<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js'))</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>{const sw=navigator.serviceWorker,had=sw.controller;let due=false;const go=()=>{if(due&&!document.querySelector('.sheet')){due=false;location.reload()}};sw.addEventListener('controllerchange',()=>{if(had){due=true;go()}});document.addEventListener('visibilitychange',()=>{go();document.visibilityState==='visible'&&sw.getRegistration().then(r=>r&&r.update()).catch(()=>{})});sw.register('sw.js')})</script>
 </body>
 </html>
