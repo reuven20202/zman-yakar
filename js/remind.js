@@ -3,8 +3,9 @@
 import { html, useState, useEffect, useApp, Icon, Sheet, Block, Seg, Toggle } from './ui.js';
 import { MIN, HOUR, dayKey, addDays, parse, weekday } from './calendar.js';
 import { missingDays, routineShift } from './pay.js';
+import { API } from './cloud.js';
 
-const API = 'https://zman-yakar-reminders.reuven20202.workers.dev', VAPID = 'BBesvIzvPIED2le4b464eRF3KtePZvHMNDiMEnuu85PTR2reh1Nmg7PyXLoQMVFYmFskut2PSvqJzTypto1HU2w', KEY = 'yakar:remind', AHEAD = 45;
+const VAPID = 'BBesvIzvPIED2le4b464eRF3KtePZvHMNDiMEnuu85PTR2reh1Nmg7PyXLoQMVFYmFskut2PSvqJzTypto1HU2w', KEY = 'yakar:remind', AHEAD = 45;
 export const DEFAULTS = { in: 5, out: 5, again: true };
 
 // הזמנים ל-45 הימים הקרובים, לפי השגרה, בלי חגים, חופשות וימים שכבר נרשמו

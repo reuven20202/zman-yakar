@@ -3,6 +3,7 @@ import { html, useState, useApp, Icon, Money, Roofs, Sheet, Field, Block, NumInp
 import { dayKey, DAY_LETTER } from './calendar.js';
 import { newJob, rateAt, salaryAt, dailyAt, HOURS_MONTH, OT_PRESETS } from './pay.js';
 import { remindLine } from './remind.js';
+import { cloud, setCloud, cloudLine, newCode, cleanCode, saveCloud, loadCloud, dropCloud } from './cloud.js';
 import { uid, packBackup, readBackup, emptyState } from './store.js';
 
 const listDays = d => { const s = [...d].sort(); return s.length > 2 && s.every((x, i) => !i || x === s[i - 1] + 1) ? `${DAY_LETTER[s[0]]} עד ${DAY_LETTER[s.at(-1)]}` : s.map(x => DAY_LETTER[x]).join(', '); };
@@ -29,7 +30,7 @@ export function WorkTab() {
         <${Row} icon="quick" label="משמרות מהירות" sub=${state.templates.length ? state.templates.map(t => t.name).join(', ') : 'הוספה בלחיצה אחת, גם עם שכר משלהן'} onClick=${() => open('quick', { manage: true })} />
         <${Row} icon="work" label="עבודה נוספת" sub="כל העבודות נספרות יחד" onClick=${() => open('job', {})} /></div></div>
       <div><div class="h2row"><h2>האפליקציה</h2></div><div class="group"><div class="row" style="flex-wrap:wrap"><${Icon} n="theme" /><span class="txt"><b>מראה</b></span><div style="flex:1 1 230px"><${Seg} label="מראה" value=${state.settings.theme} onChange=${v => update(s => { s.settings.theme = v; })} options=${[['gold', 'זהב'], ['dark', 'שמיים'], ['light', 'בהיר']]} /></div></div>
-        <${Row} icon="save" label="גיבוי ושחזור" sub=${info.where === 'claude' ? 'הנתונים שמורים בחשבון שלך' : 'הנתונים שמורים במכשיר הזה'} onClick=${() => open('backup')} /></div></div>
+        <${Row} icon="save" label="גיבוי ושחזור" sub=${info.where === 'claude' ? 'הנתונים שמורים בחשבון שלך' : cloudLine()} onClick=${() => open('backup')} /></div></div>
       <p class="hint" style="padding-inline:4px">זמן יקר, בלי פרסומות ובלי תשלום. החישובים הם הערכה לפי ההגדרות כאן, והתלוש הוא שקובע.</p>
     </div></section>`;
 }
@@ -44,7 +45,7 @@ export function OtSheet({ onClose }) {
     ${d.ot === 'custom' && html`<${Field} label="שעות רגילות ביום"><${NumInput} id="ot-day" value=${d.otDay} unit="שעות" max=${24} onChange=${v => set({ otDay: v || 0 })} /><//>`}
     ${d.ot === 'law5' && html`<${Block} label="יום מקוצר (7:36 שעות), אם נקבע"><${Chips} label="יום מקוצר" value=${d.shortDay} onChange=${v => set({ shortDay: v })} options=${[[null, 'אין'], ...[0, 1, 2, 3, 4].map(i => [i, DAY_LETTER[i]])]} /><//>`}
     ${p && html`<div class="note"><${Icon} n="info" s=${22} /><p>השעתיים הנוספות הראשונות בכל יום הן 125%, ומהשלישית 150%. במשמרת לילה, ביום שישי ובערב חג היום הרגיל הוא 7 שעות.</p></div>`}
-    <div class="group"><${Toggle} icon="night" on=${d.rest} onChange=${v => set({ rest: v })} label="150% בשבת ובחג" sub="שעות נוספות בשבת: 175% ו-200%" /></div><//>`;
+    <div class="group"><${Toggle} icon="night" on=${d.rest} onChange=${v => set({ rest: v })} label="150% בשבת ובחג" sub="שעות נוספות בשבת: 175% ו-200%" />${d.ot === 'none' && salaryAt(d, dayKey(new Date())) && html`<${Toggle} icon="clock" on=${!d.otIn} onChange=${v => set({ otIn: !v })} label="מעקב שעות נוספות" sub="נספרות בצד לפי החוק, בלי לשנות את השכר" />`}</div><//>`;
 }
 export function BreakSheet({ onClose }) {
   const [d, set, save, dirty] = useJobDraft();
@@ -101,16 +102,38 @@ export function JobSheet({ id, onClose }) {
 }
 
 /* ---------- גיבוי ---------- */
-export function BackupSheet({ onClose }) {
-  const { state, update, toast, saveFile, copyText, info } = useApp(), [text, setText] = useState(''), [err, setErr] = useState(null), [found, setFound] = useState(null), [wipe, setWipe] = useState(false);
-  const read = t => { setText(t); if (!t.trim()) { setErr(null); return setFound(null); } try { setFound(readBackup(t)); setErr(null); } catch (e) { setErr(e.message); setFound(null); } };
-  const load = () => { const keep = JSON.parse(JSON.stringify(state)); update(s => { Object.assign(s, found); }); onClose(); toast('הנתונים שוחזרו.', 'ביטול', () => update(s => Object.assign(s, keep))); };
-  return html`<${Sheet} title="גיבוי ושחזור" onClose=${onClose}>
-    <p class="hint">${info.where === 'claude' ? 'הנתונים נשמרים בחשבון שלך ומופיעים בכל מכשיר שמחובר אליו.' : 'הנתונים נשמרים רק במכשיר הזה. כדאי לייצא גיבוי פעם בחודש.'}</p>
-    <div class="stack"><button class="btn full" onClick=${() => saveFile(`גיבוי-משמרות-${dayKey(new Date())}.json`, packBackup(state), 'application/json')}><${Icon} n="save" s=${20} />שמירת קובץ גיבוי</button><button class="btn full" onClick=${async () => { if (await copyText(packBackup(state))) toast('הגיבוי הועתק.'); }}><${Icon} n="copy" s=${20} />העתקת הגיבוי</button></div>
-    <${Block} label="שחזור מגיבוי"><label class="btn full"><${Icon} n="load" s=${20} />בחירת קובץ<input type="file" id="bk-file" accept=".json,application/json" class="vh" onChange=${async e => { const f = e.target.files[0]; e.target.value = ''; if (f) read(await f.text()); }} /></label><textarea class="inp" id="bk-text" rows="2" dir="ltr" placeholder="או הדבקה של גיבוי שהועתק" aria-label="הדבקת גיבוי" value=${text.length > 400 ? text.slice(0, 400) + '…' : text} onInput=${e => read(e.target.value)} /><//>
+// גיבוי אוטומטי: מציגים קוד, מוודאים שנשמר, ורק אז מפעילים
+function AutoBackup() {
+  const { state, toast, copyText } = useApp(), [c, setC] = useState(cloud), [code, setCode] = useState(null), [ok, setOk] = useState(false), [show, setShow] = useState(false), [wait, setWait] = useState(false), [err, setErr] = useState(null), fresh = () => setC(cloud());
+  const turnOn = async () => { setWait(true); setErr(null); setCloud({ on: true, code, mark: null, last: null }); if (await saveCloud(state)) { setCode(null); toast('הגיבוי הראשון נשמר.'); } else { setCloud({ on: false }); setErr('הגיבוי לא נשמר. צריך חיבור לאינטרנט, ואז אפשר לנסות שוב.'); } fresh(); setWait(false); };
+  const turnOff = () => { const old = cloud().code; setCloud({ on: false, mark: null }); fresh(); toast('הגיבוי האוטומטי כבוי.', 'מחיקת העותקים', () => dropCloud(old).then(() => { setCloud({ code: null }); toast('העותקים נמחקו מהשרת.'); }, () => toast('אין חיבור. העותקים לא נמחקו.'))); };
+  const box = v => html`<p class="code" dir="ltr">${v}</p><button class="btn full" onClick=${async () => { if (await copyText('קוד השחזור של זמן יקר: ' + v)) toast('הקוד הועתק. עכשיו מדביקים אותו בפתקים.'); }}><${Icon} n="copy" s=${20} />העתקת הקוד</button>`;
+  return html`<${Block} label="גיבוי אוטומטי">
     ${err && html`<p class="hint" style="color:var(--bad)" role="alert">${err}</p>`}
-    ${found && html`<div class="note" role="status"><${Icon} n="check" s=${22} /><p><b>${found.shifts.length} רישומים, ${found.jobs.map(j => j.name).join(', ')}.</b> השחזור מחליף את מה שיש כאן עכשיו.</p></div><button class="btn main full" onClick=${load}>שחזור</button>`}
+    ${c.on ? html`<div class="group"><${Toggle} icon="save" on=${true} label="פועל" sub=${cloudLine()} onChange=${turnOff} /><${Row} icon=${show ? 'eyeoff' : 'eye'} label=${show ? 'הסתרת קוד השחזור' : 'הצגת קוד השחזור'} onClick=${() => setShow(!show)} /></div>${show && box(c.code)}`
+    : code ? html`<div class="note"><${Icon} n="warn" s=${22} /><p>זה קוד השחזור שלך. שומרים אותו בפתקים או בסיסמאות של האייפון. בלי הקוד אי אפשר לפתוח את הגיבוי, וגם אי אפשר לשחזר אותו.</p></div>${box(code)}
+      <button type="button" class="tick" role="checkbox" aria-checked=${ok} onClick=${() => setOk(!ok)}><i><${Icon} n="check" s=${15} /></i>שמרתי את הקוד</button><button class="btn main full" disabled=${!ok || wait} onClick=${turnOn}>${wait ? 'שומר…' : 'הפעלה'}</button>`
+    : html`<button class="btn main full" onClick=${() => setCode(c.code || newCode())}><${Icon} n="save" s=${20} />הפעלת גיבוי אוטומטי</button><p class="hint">אחרי כל שינוי נשמר באינטרנט עותק נעול, ואפשר לחזור עד עשרה ימי שימוש אחורה. רק הקוד שלך פותח אותו.</p>`}<//>`;
+}
+function CodeRestore({ onFound }) {
+  const [v, setV] = useState(''), [wait, setWait] = useState(false), [err, setErr] = useState(null), [days, setDays] = useState(null), [day, setDay] = useState(null), code = cleanCode(v.replace(/^[^A-Za-z0-9]*/, ''));
+  const get = async d => { setWait(true); setErr(null); try { const r = await loadCloud(code, d); setDays(r.days); setDay(r.day); onFound(r.data, code.match(/.{4}/g).join('-')); } catch (e) { setErr(/[א-ת]/.test(e.message) ? e.message : e.name === 'OperationError' ? 'הגיבוי לא נפתח. כדאי לבדוק את הקוד.' : 'אין חיבור כרגע. אפשר לנסות שוב.'); } finally { setWait(false); } };
+  return html`<${Block} label="שחזור לפי קוד"><input class="inp" id="bk-code" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" aria-label="קוד שחזור" value=${v} onInput=${e => { setV(e.target.value); setDays(null); }} />
+    ${v.length > 0 && html`<button class="btn full" disabled=${!code || wait} onClick=${() => get()}>${wait ? 'מחפש…' : 'חיפוש הגיבוי'}</button>`}${err && html`<p class="hint" style="color:var(--bad)" role="alert">${err}</p>`}
+    ${days?.length > 1 && html`<${Chips} line label="גיבוי מיום" value=${day} onChange=${get} options=${days.map(x => [x.day, `${+x.day.slice(8)}/${+x.day.slice(5, 7)}`])} />`}<//>`;
+}
+export function BackupSheet({ onClose }) {
+  const { state, update, toast, saveFile, copyText, info } = useApp(), [text, setText] = useState(''), [err, setErr] = useState(null), [found, setFound] = useState(null), [wipe, setWipe] = useState(false), local = info.where !== 'claude', [from, setFrom] = useState(null);
+  const read = t => { setText(t); setFrom(null); if (!t.trim()) { setErr(null); return setFound(null); } try { setFound(readBackup(t)); setErr(null); } catch (e) { setErr(e.message); setFound(null); } };
+  const load = () => { const keep = JSON.parse(JSON.stringify(state)); update(s => { Object.assign(s, found); }); if (from) setCloud({ on: true, code: from, mark: null, late: false }); onClose(); toast('הנתונים שוחזרו.', 'ביטול', () => update(s => Object.assign(s, keep))); };
+  return html`<${Sheet} title="גיבוי ושחזור" onClose=${onClose}>
+    <p class="hint">${info.where === 'claude' ? 'הנתונים נשמרים בחשבון שלך ומופיעים בכל מכשיר שמחובר אליו.' : 'הנתונים נשמרים בטלפון הזה. גיבוי אוטומטי שומר עליהם גם אם הטלפון נאבד או שהאפליקציה נמחקה.'}</p>
+    ${local && state.jobs[0]?.id !== 'none' && html`<${AutoBackup} />`}
+    <div class="stack" hidden=${state.jobs[0]?.id === 'none'}><button class="btn full" onClick=${() => saveFile(`גיבוי-משמרות-${dayKey(new Date())}.json`, packBackup(state), 'application/json')}><${Icon} n="save" s=${20} />שמירת קובץ גיבוי</button><button class="btn full" onClick=${async () => { if (await copyText(packBackup(state))) toast('הגיבוי הועתק.'); }}><${Icon} n="copy" s=${20} />העתקת הגיבוי</button></div>
+    ${local && html`<${CodeRestore} onFound=${(d, code) => { setErr(null); setText(''); setFound(d); setFrom(code); }} />`}
+    <${Block} label="שחזור מקובץ"><label class="btn full"><${Icon} n="load" s=${20} />בחירת קובץ<input type="file" id="bk-file" accept=".json,application/json" class="vh" onChange=${async e => { const f = e.target.files[0]; e.target.value = ''; if (f) read(await f.text()); }} /></label><textarea class="inp" id="bk-text" rows="2" dir="ltr" placeholder="או הדבקה של גיבוי שהועתק" aria-label="הדבקת גיבוי" value=${text.length > 400 ? text.slice(0, 400) + '…' : text} onInput=${e => read(e.target.value)} /><//>
+    ${err && html`<p class="hint" style="color:var(--bad)" role="alert">${err}</p>`}
+    ${found && html`<div class="note" role="status"><${Icon} n="check" s=${22} /><p><b>${found.shifts.length} רישומים, ${found.jobs.map(j => j.name).join(', ')}.</b> השחזור מחליף את מה שיש כאן עכשיו.${from ? ' הגיבוי האוטומטי ימשיך עם אותו קוד.' : ''}</p></div><button class="btn main full" onClick=${load}>שחזור</button>`}
     ${wipe ? html`<div class="note"><${Icon} n="warn" s=${22} /><p>כל המשמרות וההגדרות יימחקו. כדאי לשמור גיבוי קודם.</p><button class="btn sm bad" onClick=${() => { const keep = JSON.parse(JSON.stringify(state)); update(s => Object.assign(s, emptyState())); onClose(); toast('הכול נמחק.', 'החזרה', () => update(s => Object.assign(s, keep))); }}>מחיקה</button></div>` : html`<button class="btn bad" onClick=${() => setWipe(true)}>מחיקת כל הנתונים</button>`}<//>`;
 }
 

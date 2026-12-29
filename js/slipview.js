@@ -4,6 +4,7 @@ import { monthName, addMonths, dayKey, HOUR } from './calendar.js';
 import { summarize, periodKey, rateAt } from './pay.js';
 import { slipPrompt, cleanSlip, emptySlip, checkSlip, slipMessage } from './slipcheck.js';
 import { openSlip, slipImages, blackout } from './pages.js';
+import { overtimeOf } from './overtime.js';
 import { parseSlip, photoWords, stopPhoto } from './reader.js';
 
 const LOCAL = !self.claude; // אפליקציה עצמאית: התלוש נקרא על הטלפון, והמספרים מוצגים לאישור
@@ -22,7 +23,7 @@ const keyOf = (mk, job) => `${mk}:${job.id}`;
 export function slipOf({ state, results }, mk, job) {
   const s = state.slips[keyOf(mk, job)]?.f; if (!s) return null;
   const t = summarize(state, mk, { jobId: job.id, results });
-  return { s, t, ...checkSlip(s, { t, mk, job, tax: state.tax, setup: state.setup, prev: state.slips[keyOf(addMonths(mk, -1), job)]?.f, shifts: state.shifts.filter(x => x.job === job.id) }) };
+  return { s, t, ...checkSlip(s, { t, mk, job, over: overtimeOf(state, mk, job), tax: state.tax, setup: state.setup, prev: state.slips[keyOf(addMonths(mk, -1), job)]?.f, shifts: state.shifts.filter(x => x.job === job.id) }) };
 }
 export const slipLine = c => !c ? 'מעלים צילום או PDF, ומקבלים מה כדאי לבדוק' : c.asks ? `${c.asks === 1 ? 'דבר אחד' : c.asks + ' דברים'} לבדוק עם המעסיק` : 'לא נמצא משהו חריג';
 export const SlipRow = ({ job }) => { const app = useApp(), c = slipOf(app, app.mk, job); return html`<${Row} icon="scales" label=${app.state.jobs.length > 1 ? 'בדיקת תלוש, ' + job.name : 'בדיקת תלוש'} sub=${slipLine(c)} color=${c?.asks ? 'var(--bad)' : null} onClick=${() => app.open('slip', { id: job.id })} />`; };

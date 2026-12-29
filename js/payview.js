@@ -4,6 +4,7 @@ import { HOUR, monthName, addMonths, dayKey, MONTHS } from './calendar.js';
 import { summarize, forecast, net, periodKey, taxPoints, soldierActive, rateAt, salaryAt, dailyAt, fullDays, TYPES } from './pay.js';
 import { MonthNav, HideBtn, JobPick } from './shifts.js';
 import { SlipRow } from './slipview.js';
+import { OvertimeRow } from './overtime.js';
 
 const label = (p, t) => p === 100 ? (t.by[100].days ? 'ימי עבודה' : 'שעות רגילות') : p >= 175 ? 'נוספות בשבת וחג' : p === 125 || !t.rest ? 'שעות נוספות' : t.ot ? 'שבת, חג ונוספות' : 'שבת וחג';
 
@@ -26,6 +27,7 @@ export function PayTab() {
         ${line('מס הכנסה', `${num(pts)} נקודות זיכוי${sold ? ', כולל חייל משוחרר' : ''}`, -n.income, 'minus')}${line('ביטוח לאומי ומס בריאות', null, -(n.ni + n.health), 'minus')}${tax.pension && line('פנסיה', `${num(tax.pensionPct)}% מהשכר הרגיל`, -n.pension, 'minus')}
         ${line('נטו משוער', null, n.net, 'tot')}
       </tbody></table></div>
+      ${scope.jobs.map(j => html`<${OvertimeRow} job=${j} />`)}
       <div class="group">${scope.jobs.map(j => html`<${SlipRow} job=${j} />`)}
         <${Row} icon="soldier" label="נקודות זיכוי ופנסיה" sub=${state.setup.tax ? 'לדיוק הנטו' : 'כמה פרטים קצרים, והנטו מדויק יותר'} onClick=${() => open('tax')} /></div>
       ${f && html`<${Goal} t=${t} f=${f} n=${net(f.gross, f.pensionable, state.tax, mk)} isCur=${isCur} />`}

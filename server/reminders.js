@@ -1,5 +1,6 @@
 // זמן יקר: שולח תזכורות בזמן שהאפליקציה סגורה.
-// נשמר כאן רק: כתובת ההתראות של הטלפון, ורשימת זמנים עם סוג התזכורת. בלי שכר, שעות, שמות או מקום עבודה.
+// תזכורות: נשמרות כתובת ההתראות של הטלפון ורשימת זמנים. בלי שכר, שעות, שמות או מקום עבודה.
+// גיבוי: נשמר קובץ שהוצפן בטלפון. המפתח הוא קוד השחזור, והוא לא מגיע לכאן אף פעם.
 const ORIGIN = 'https://reuven20202.github.io', APP = ORIGIN + '/zman-yakar/#now', MIN = 60000;
 const TEXT = {
   in: ['התחלת לעבוד?', 'עדיין לא נרשמה כניסה היום. לחיצה פותחת את זמן יקר.'],
@@ -23,7 +24,7 @@ async function auth(aud, env) {
   jwts.set(aud, { v, exp: Date.now() + 36000000 }); return v;
 }
 const hkdf = async (salt, ikm, info, n) => new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']), n * 8));
-export async function seal(text, p256dh, secret) {
+async function seal(text, p256dh, secret) {
   const EC = { name: 'ECDH', namedCurve: 'P-256' }, them = un64(p256dh), pair = await crypto.subtle.generateKey(EC, true, ['deriveBits']), me = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)), salt = crypto.getRandomValues(new Uint8Array(16));
   const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', them, EC, false, []) }, pair.privateKey, 256));
   const ikm = await hkdf(un64(secret), shared, cat(enc.encode('WebPush: info\0'), them, me), 32);
@@ -38,6 +39,24 @@ async function push(sub, kind, env) {
   return r.status;
 }
 
+/* ---------- גיבוי מוצפן: עותק אחד ליום, עשרת הימים האחרונים ---------- */
+const DAY_KEY = /^20\d\d-[01]\d-[0-3]\d$/;
+async function backup(path, b, env) {
+  if (!/^[0-9a-f]{32}$/.test(b.id)) return reply({ error: 'bad id' }, 400);
+  if (path === '/drop') { await env.DB.prepare('DELETE FROM backups WHERE id = ?').bind(b.id).run(); return reply({ ok: true }); }
+  if (path === '/load') {
+    const { results } = await env.DB.prepare('SELECT day, saved FROM backups WHERE id = ? ORDER BY day DESC').bind(b.id).all(); if (!results.length) return reply({ days: [] });
+    const day = results.some(r => r.day === b.day) ? b.day : results[0].day, r = await env.DB.prepare('SELECT data FROM backups WHERE id = ? AND day = ?').bind(b.id, day).first();
+    return reply({ days: results, day, data: r.data });
+  }
+  if (typeof b.data !== 'string' || b.data.length < 40 || b.data.length > 400000 || !/^[\w-]+$/.test(b.data) || !DAY_KEY.test(b.day)) return reply({ error: 'bad data' }, 400);
+  const known = await env.DB.prepare('SELECT 1 FROM backups WHERE id = ? LIMIT 1').bind(b.id).first();
+  if (!known && (await env.DB.prepare('SELECT COUNT(DISTINCT id) AS n FROM backups').first()).n >= 300) return reply({ error: 'full' }, 503);
+  await env.DB.prepare('INSERT INTO backups (id, day, data, saved) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(id, day) DO UPDATE SET data = ?3, saved = ?4').bind(b.id, b.day, b.data, Date.now()).run();
+  await env.DB.prepare('DELETE FROM backups WHERE id = ?1 AND day NOT IN (SELECT day FROM backups WHERE id = ?1 ORDER BY day DESC LIMIT 10)').bind(b.id).run();
+  return reply({ ok: true });
+}
+
 /* ---------- הבקשות מהאפליקציה ---------- */
 const cors = { 'Access-Control-Allow-Origin': ORIGIN, 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' };
 const reply = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -47,9 +66,10 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     const path = new URL(req.url).pathname;
     if (req.method !== 'POST' || req.headers.get('Origin') !== ORIGIN) return reply({ error: 'not found' }, 404);
-    const raw = await req.text(); if (raw.length > 20000) return reply({ error: 'too big' }, 413);
+    const raw = await req.text(); if (raw.length > (path === '/save' ? 410000 : 20000)) return reply({ error: 'too big' }, 413);
     let b; try { b = JSON.parse(raw); } catch { return reply({ error: 'bad json' }, 400); }
     if (typeof b?.id !== 'string' || !/^[\w-]{22,64}$/.test(b.id)) return reply({ error: 'bad id' }, 400);
+    if (['/save', '/load', '/drop'].includes(path)) return backup(path, b, env);
     if (path === '/off') { await env.DB.prepare('DELETE FROM devices WHERE id = ?').bind(b.id).run(); return reply({ ok: true }); }
     if (path !== '/plan' || !okSub(b.sub) || !Array.isArray(b.plan) || b.plan.length > 300) return reply({ error: 'bad plan' }, 400);
     const now = Date.now(), plan = b.plan.filter(x => Array.isArray(x) && Number.isFinite(x[0]) && x[0] > now - MIN && x[0] < now + 100 * 86400000 && x[1] !== 'test' && Object.hasOwn(TEXT, x[1])).map(x => [Math.round(x[0]), x[1]]).sort((p, q) => p[0] - q[0]);

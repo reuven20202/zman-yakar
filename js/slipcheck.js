@@ -61,7 +61,7 @@ const total = (list, kinds) => list.filter(x => kinds.includes(x.kind)).reduce((
 const hhmm = h => { const m = Math.round(Math.abs(h) * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
 
 // t: סיכום החודש מהאפליקציה. מחזיר ממצאים (ask לבדוק עם המעסיק, note לשים לב) ורשימה של מה שתקין
-export function checkSlip(s, { t, mk, job, tax, setup = {}, prev = null, shifts = [] }) {
+export function checkSlip(s, { t, mk, job, tax, setup = {}, prev = null, shifts = [], over = null }) {
   const out = [], ok = [], add = (level, id, title, body, ask = null, amount = null) => out.push({ level, id, title, body, ask, amount }), E = s.earnings, D = s.deductions, rec = t.net / HOUR, has = t.count > 0, month = monthName(mk);
   const lines = E.length > 0 && !s.manual, other = Object.values(t.absence).reduce((a, x) => a + x.pay, 0) + t.bonus; // בהקלדה ידנית אין פירוט, וחופשה או בונוס נכללים בשורת השכר
   const hoursPaid = total(E, ['wage', 'overtime', 'rest', 'completion']), otLines = E.filter(e => e.kind === 'overtime' || e.kind === 'rest' || (e.kind === 'wage' && e.percent && e.percent !== 100)), due = t.base + t.extra + (s.manual ? other : 0), salary = job && salaryAt(job, period(job, mk)[1]), rate = job && !salary ? rateAt(job, period(job, mk)[1]) : null; // במשכורת חודשית משווים את הסכום לימי העבודה, ולא תעריף לשעה
@@ -93,6 +93,7 @@ export function checkSlip(s, { t, mk, job, tax, setup = {}, prev = null, shifts 
     if (left > tol && !byHours) add('ask', 'pay', salary ? 'השכר נמוך מהצפוי' : 'השכר על השעות נמוך מהצפוי', `לפי הרישום שלך מגיעים ${sh(due)}${salary ? ` על ${t.days} ימי עבודה` : ' על השעות'}, ובתלוש שולמו ${sh(hoursPaid)}.`, `לפי החישוב שלי השכר ${salary ? `על ${t.days} ימי עבודה` : 'על השעות'} ב${month} הוא ${sh(due)}, ובתלוש ${sh(hoursPaid)}. אפשר לקבל פירוט של החישוב?`, left);
     else if (gap < -tol && !(s.hourlyRate > rate + .02)) add('note', 'pay', salary ? 'השכר גבוה מהצפוי' : 'השכר על השעות גבוה מהצפוי', `לפי הרישום שלך מגיעים ${sh(due)}, ובתלוש ${sh(hoursPaid)}. אולי חסרה כאן משמרת, או שהמעסיק משלם תוספת שלא הוגדרה באפליקציה.`); else if (Math.abs(gap) <= tol) ok.push(salary ? 'השכר על ימי העבודה תואם' : 'השכר על השעות תואם');
   }
+  if (over?.ms > .5 * HOUR && !otLines.length) add('note', 'overtime', 'שעות נוספות לא מופיעות בתלוש', `לפי הרישום שלך הצטברו ${hhmm(over.ms / HOUR)} שעות נוספות, בשווי משוער של ${sh(over.value)}. כדאי לבדוק בחוזה אם המשכורת כוללת אותן.`, `ב${month} עבדתי ${hhmm(over.ms / HOUR)} שעות נוספות, ולא מצאתי אותן בתלוש. האם הן כלולות במשכורת, או שמגיע עליהן תשלום נפרד?`);
   for (const e of flat) add('ask', 'otrate', `"${e.name}" שולמה בלי התוספת`, `${n2(e.units)} שעות שולמו לפי ${sh(e.amount / e.units)}, שזה 100%. שעה נוספת היא לפחות 125%.`, `שורת "${e.name}" בתלוש שולמה לפי 100%. האם התוספת של 125% ו-150% מופיעה בשורה אחרת?`, e.units * base * .25);
 
   // 3. תעריף, שכר מינימום ונסיעות
