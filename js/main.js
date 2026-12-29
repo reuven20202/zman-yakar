@@ -50,7 +50,7 @@ function App({ boot }) {
   useEffect(() => { document.documentElement.dataset.look = state.settings.theme; }, [state.settings.theme]);
   useEffect(() => { document.querySelector('meta[name=theme-color]')?.setAttribute('content', sky.colors[0]); }, [sky]);
   const asked = useRef(false);
-  useEffect(() => { if (!empty) asked.current = false; else if (info.status === 'ready' && !asked.current && !sheets.length) { asked.current = true; open('welcome'); } }, [info.status, empty, sheets.length]);
+  useEffect(() => { if (!empty) { if (asked.current) sheets.filter(s => s.name === 'welcome' && !s.out).forEach(s => close(s.key)); asked.current = false; } else if (info.status === 'ready' && !asked.current && !sheets.length) { asked.current = true; open('welcome'); } }, [info.status, empty, sheets.length]);
   hot?.snapshot(() => ({ tab, mk, view, job: sel }));
 
   const update = store.update, ready = info.status === 'ready';
