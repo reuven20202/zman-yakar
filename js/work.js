@@ -2,6 +2,7 @@
 import { html, useState, useApp, Icon, Money, Roofs, Sheet, Field, Block, NumInput, TimeInput, Seg, Chips, Days, Row, Toggle, num, fmt } from './ui.js';
 import { dayKey, DAY_LETTER } from './calendar.js';
 import { newJob, rateAt, salaryAt, dailyAt, HOURS_MONTH, OT_PRESETS } from './pay.js';
+import { remindLine } from './remind.js';
 import { uid, packBackup, readBackup, emptyState } from './store.js';
 
 const listDays = d => { const s = [...d].sort(); return s.length > 2 && s.every((x, i) => !i || x === s[i - 1] + 1) ? `${DAY_LETTER[s[0]]} עד ${DAY_LETTER[s.at(-1)]}` : s.map(x => DAY_LETTER[x]).join(', '); };
@@ -24,6 +25,7 @@ export function WorkTab() {
         <${Row} icon="soldier" label="נקודות זיכוי ופנסיה" sub="לחישוב הנטו" onClick=${() => open('tax')} /></div></div>
       <div><div class="h2row"><h2>קיצורים</h2></div><div class="group">
         <${Row} icon="repeat" label="השגרה שלי" sub=${job.routine.on ? html`${listDays(job.routine.days)}, <bdi dir="ltr">${job.routine.start}</bdi> עד <bdi dir="ltr">${job.routine.end}</bdi>` : 'לא הוגדרה'} onClick=${() => open('routine')} />
+        ${!self.claude && html`<${Row} icon="bell" label="תזכורות" sub=${remindLine()} onClick=${() => open('remind')} />`}
         <${Row} icon="quick" label="משמרות מהירות" sub=${state.templates.length ? state.templates.map(t => t.name).join(', ') : 'הוספה בלחיצה אחת, גם עם שכר משלהן'} onClick=${() => open('quick', { manage: true })} />
         <${Row} icon="work" label="עבודה נוספת" sub="כל העבודות נספרות יחד" onClick=${() => open('job', {})} /></div></div>
       <div><div class="h2row"><h2>האפליקציה</h2></div><div class="group"><div class="row" style="flex-wrap:wrap"><${Icon} n="theme" /><span class="txt"><b>מראה</b></span><div style="flex:1 1 230px"><${Seg} label="מראה" value=${state.settings.theme} onChange=${v => update(s => { s.settings.theme = v; })} options=${[['gold', 'זהב'], ['dark', 'שמיים'], ['light', 'בהיר']]} /></div></div>
